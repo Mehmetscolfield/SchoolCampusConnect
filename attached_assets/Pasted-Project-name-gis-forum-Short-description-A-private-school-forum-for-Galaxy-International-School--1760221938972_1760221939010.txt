@@ -1,0 +1,245 @@
+Project name: gis-forum
+Short description:
+A private school forum for Galaxy International School. Web only. School-email signup only. Non-anonymous posts. Moderator approval workflow. AI content filter. Merit points, badges, leaderboards, real + digital rewards, DM + group chat. Dark-first minimalist purple UI.
+
+Tech stack:
+- Frontend: Next.js (app router), React, TypeScript
+- Styling: Tailwind CSS (dark mode default), component-first (use Tailwind classes)
+- Backend: Next.js API routes (Node/Express style) or app-router server functions
+- Realtime Chat: Socket.IO (server + client)
+- Database: MongoDB Atlas (mongoose) — single cluster
+- Auth: NextAuth.js (Email provider) + domain whitelist (galaxy.edu or provided school domain)
+- Storage: MongoDB GridFS or S3-compatible storage for avatars
+- AI Moderation: OpenAI Moderation API integration (wrap with server-side endpoint)
+- Worker/Jobs: BullMQ or simple cron for leaderboard resets (optional)
+- Deployment: Replit (development), include production notes for Vercel or Replit deploy
+
+Environment variables (create as Replit secrets):
+- MONGODB_URI
+- NEXTAUTH_SECRET
+- NEXTAUTH_URL
+- EMAIL_SERVER_HOST
+- EMAIL_SERVER_PORT
+- EMAIL_SERVER_USER
+- EMAIL_SERVER_PASS
+- ALLOWED_EMAIL_DOMAINS (comma separated, e.g. galaxy.edu)
+- OPENAI_API_KEY
+- SOCKET_IO_SECRET (for auth)
+- ADMIN_EMAILS (comma separated)
+
+Database schema (Mongoose simplified):
+
+User {
+  _id,
+  name: string,            // real name
+  email: string,
+  role: enum['admin','moderator','teacher','student'],
+  verified: boolean,       // true once approved by admin if needed
+  avatarUrl: string,
+  meritPoints: number,
+  badges: [BadgeRef],
+  rank: string,            // derived from meritPoints
+  joinedAt: Date,
+  lastActive: Date,
+  profileBanner: string,
+  bio: string,
+  isTeacher: boolean
+}
+
+Post {
+  _id,
+  authorId,
+  title,
+  content,                 // markdown or HTML
+  attachments: [fileRef],
+  category,                // Option B categories (Study Corner, Sports, etc.)
+  tags: [string],
+  status: enum['pending','approved','rejected'],
+  upvotes: number,
+  createdAt,
+  updatedAt,
+  moderatedBy: userId|null,
+  moderationNotes: string|null
+}
+
+Comment {
+  _id,
+  postId,
+  authorId,
+  content,
+  createdAt,
+  upvotes,
+  isSolution: boolean
+}
+
+MeritEvent {
+  _id,
+  userId,
+  type,                    // e.g. 'post_approved','helpful_reply','upvote','daily_login'
+  points: number,
+  referenceId,             // post/comment id if relevant
+  createdAt
+}
+
+Badge {
+  _id,
+  name,
+  description,
+  icon,
+  criteria // textual or simple rule pointer
+}
+
+Reward {
+  _id,
+  title,
+  description,
+  costPoints,
+  isDigital,
+  isRealWorld,
+  available: boolean
+}
+
+Leaderboard {
+  period: 'monthly'|'weekly'|'alltime',
+  category: string,
+  entries: [{userId, score}]
+}
+
+Notification {
+  _id,
+  userId,
+  type,
+  payload,
+  read: boolean,
+  createdAt
+}
+
+API endpoints (examples):
+- POST /api/auth/signin-email -> NextAuth email provider (with domain check)
+- POST /api/auth/callback -> NextAuth callbacks (set role, verification)
+- GET /api/users/me
+- GET /api/users/:id
+- GET /api/posts?category=&status=approved
+- POST /api/posts -> creates post -> status = 'pending' for non-verified or all posts (configurable)
+- GET /api/posts/pending -> moderators/admins only
+- PATCH /api/posts/:id/approve -> moderator/admin only (adds merit to author)
+- PATCH /api/posts/:id/reject -> moderator/admin only
+- POST /api/posts/:id/comments
+- POST /api/posts/:id/upvote
+- POST /api/comments/:id/mark-solution -> gives merit
+- POST /api/moderation/check -> server call to OpenAI Moderation API; returns flags
+- GET /api/leaderboards/:period/:category
+- POST /api/merit/award -> admin-only manual award
+- GET /api/rewards
+- POST /api/rewards/redeem -> check points, create redemption record
+- GET /api/admin/stats -> admin only
+- WebSocket endpoints for chat: socket.io namespace /chat, message events, presence events
+
+Auth & security rules:
+- Signup allowed only for emails whose domain matches ALLOWED_EMAIL_DOMAINS.
+- Show real names in UI.
+- Role assignment: initial signups are 'student' and 'newMember'. Admins must promote moderators/teachers manually.
+- Posts default to 'pending' and require moderator approval. Add config flag for trusted users to auto-approve.
+- Rate limit write endpoints.
+- Sanitize HTML on server. Use DOMPurify on server or sanitize-html.
+- All moderation calls to OpenAI must be server-side.
+
+Merit rules (implement as server-side functions that create MeritEvent and update User.meritPoints):
+- Daily login streak: +3/day
+- Post approved: +5
+- Helpful reply: +10
+- Answer marked as solution: +20
+- Upvote received: +1
+- Weekly challenge winner: +50
+- Project showcase approved: +40
+- Report spam successfully: +15
+- Invite new active user: +30
+- Monthly leaderboards reset with snapshot archives. Keep alltime table.
+
+UI pages and components:
+- / (Home) -> feed with Trending + Quick actions + leaderboards snapshot
+- /categories -> list of Option B categories
+- /category/[slug] -> paginated posts
+- /post/[id] -> post detail + comments + reply box + mark solution button
+- /create -> new post editor (markdown) with attachments
+- /profile/[id] -> profile + merit history + badges + recent posts
+- /admin/moderation -> pending posts queue with approve/reject + moderation notes
+- /admin/rewards -> manage rewards + redemptions
+- /leaderboards -> filters by category and period
+- /chat -> team channels + DM list + socket-based chat windows
+- /settings -> notification prefs, profile banner, link school ID
+- Components: NavBar (search + quick create), PostCard, RichEditor (markdown), Badge, LeaderboardCard, RewardCard, AdminPanel, ModerationModal
+
+UX & addictive mechanics:
+- Daily streak widget on dashboard.
+- Small progress bar for next rank on profile.
+- Monthly leaderboard with visible reset timer.
+- Team/House feature to drive group competition (house points accumulate).
+- Push-like notifications in-app for upvotes, replies, awards.
+- Achievement to unlock features (profile banner, custom colors).
+- Secret badges for special events to create FOMO.
+- Leaderboard and Wall of Glory on home page.
+
+Moderator workflow:
+- Auto-scan every submission with OpenAI Moderation.
+  - If safe -> mark as 'pending' and show high priority in moderator queue.
+  - If flagged -> auto-hide and send to moderator queue as high risk.
+- Moderator UI: quick approve, reject with canned reasons, add notes, award merits manually.
+- Audit log of all moderation actions.
+
+Chat:
+- Socket.IO auth with next-auth session tokens.
+- Message persistence in MongoDB.
+- Group channels: School Announcements (read-only for students), Clubs, Sports Teams, Study Rooms.
+- DM support with reporting.
+
+Admin panel features:
+- Manage users (promote/demote, ban, suspend)
+- Approve certificates (admins only)
+- Manage rewards and redemptions
+- View moderation logs and flagged content
+- Export CSV of users and merit history
+
+Seed data script:
+- 10 sample users (2 admins, 3 moderators, 3 teachers, 2 students)
+- 20 sample posts across categories with various statuses
+- Predefine badges and rewards (use the chosen 7 items)
+- Generate leaderboard entries for demo
+
+Testing:
+- Unit tests for merit awarding logic
+- Integration tests for auth flow and moderator approve/reject
+- Basic E2E smoke tests with Playwright or Cypress (optional)
+
+Commands:
+- Install: npm ci
+- Dev: npm run dev
+- Build: npm run build
+- Start: npm run start
+- Seed: node scripts/seed.js
+
+Deliverables from Replit bot:
+1. Full Next.js TypeScript project scaffolded.
+2. Working auth with domain-restricted email signup and email verification.
+3. Post creation flow with server-side moderation hook (mock if OpenAI key absent).
+4. Moderator queue UI with approve/reject functionality.
+5. Merit system fully wired to post/comment actions.
+6. Leaderboard page and monthly reset worker (cron or setInterval for dev).
+7. Socket.IO chat with persistence.
+8. Admin panel with user management and reward redemption.
+9. README with setup and Replit secret key instructions.
+10. Seed script and sample data.
+
+Extra notes for implementation:
+- If OPENAI_API_KEY is absent, fall back to a mock moderation response and clearly log that moderation is in mock mode.
+- Keep moderation decisions auditable (store moderation responses).
+- Use feature flags for: auto-approve trusted users, anonymous posts (disabled), and real-rewards redemption.
+- Provide a lightweight analytics endpoint for usage metrics.
+
+Deployment hints:
+- On Replit, add env secrets using the Secrets UI.
+- Bind Socket.IO to the same server. Ensure Replit supports WebSockets; otherwise plan Vercel for frontend and Render for socket backend or use Supabase Realtime.
+- Use MongoDB Atlas connection string and whitelist Replit IPs where required.
+
+Accept this prompt and scaffold the project. Build a minimal MVP meeting points 1-6 under "Deliverables" and include the admin moderation UI and merit logic. Prioritize security for auth and moderation.
+
