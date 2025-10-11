@@ -464,6 +464,84 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ============ SEED DATA (Development only) ============
+  
+  app.post("/api/seed", async (req, res) => {
+    try {
+      // Create test users with different roles
+      const studentUser = await storage.createUser({
+        name: "Sarah Chen",
+        email: "sarah@galaxy.edu",
+        password: "password123",
+        role: "student",
+        meritPoints: 245,
+        rank: "Silver Scholar",
+        currentStreak: 5,
+        longestStreak: 12,
+      });
+
+      const teacherUser = await storage.createUser({
+        name: "Dr. Martinez",
+        email: "martinez@galaxy.edu",
+        password: "password123",
+        role: "teacher",
+        meritPoints: 1200,
+        rank: "Platinum Scholar",
+        currentStreak: 30,
+        longestStreak: 45,
+      });
+
+      const moderatorUser = await storage.createUser({
+        name: "Alex Kumar",
+        email: "alex@galaxy.edu",
+        password: "password123",
+        role: "moderator",
+        meritPoints: 850,
+        rank: "Gold Scholar",
+        currentStreak: 15,
+        longestStreak: 20,
+      });
+
+      // Create some test posts
+      await storage.createPost({
+        title: "How to prepare for the upcoming physics exam?",
+        content: "I'm struggling with electromagnetic induction and need some study tips. Has anyone found good resources or practice problems?",
+        authorId: studentUser.id,
+        category: "Study Corner",
+        status: "approved",
+        tags: ["Physics", "Exams", "Study Tips"],
+        upvotes: 12,
+      });
+
+      await storage.createPost({
+        title: "Best resources for calculus derivatives",
+        content: "Can anyone recommend good video tutorials or websites for learning calculus derivatives?",
+        authorId: studentUser.id,
+        category: "Study Corner",
+        status: "pending",
+        tags: ["Math", "Calculus", "Resources"],
+        upvotes: 0,
+      });
+
+      await storage.createPost({
+        title: "Chemistry lab safety reminders for tomorrow",
+        content: "Quick reminder for tomorrow's chemistry lab: bring your safety goggles and review the procedure beforehand.",
+        authorId: teacherUser.id,
+        category: "Study Corner",
+        status: "approved",
+        tags: ["Chemistry", "Lab", "Safety"],
+        upvotes: 25,
+      });
+
+      res.json({ 
+        message: "Seed data created successfully",
+        users: [studentUser, teacherUser, moderatorUser],
+      });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
   // ============ SOCKET.IO CHAT ============
   
   io.on('connection', (socket: any) => {

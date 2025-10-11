@@ -5,7 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
-import { AuthProvider } from "@/lib/auth";
+import { AuthProvider, useAuth } from "@/lib/auth";
 import Home from "@/pages/Home";
 import StudyCorner from "@/pages/StudyCorner";
 import Moderation from "@/pages/Moderation";
@@ -13,9 +13,24 @@ import Chat from "@/pages/Chat";
 import Leaderboards from "@/pages/Leaderboards";
 import Rewards from "@/pages/Rewards";
 import Profile from "@/pages/Profile";
+import Auth from "@/pages/Auth";
 import NotFound from "@/pages/not-found";
 
 function Router() {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <p className="text-muted-foreground">Loading...</p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Auth />;
+  }
+
   return (
     <Switch>
       <Route path="/" component={Home} />
