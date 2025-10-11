@@ -16,7 +16,7 @@ import { Badge } from "@/components/ui/badge";
 
 const menuItems = [
   { title: "Home", icon: Home, url: "/" },
-  { title: "Study Corner", icon: BookOpen, url: "/category/study" },
+  { title: "Study Corner", icon: BookOpen, url: "/study-corner" },
   { title: "Sports", icon: Trophy, url: "/category/sports" },
   { title: "Chat", icon: MessageSquare, url: "/chat", badge: 3 },
   { title: "Leaderboards", icon: Award, url: "/leaderboards" },
