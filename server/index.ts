@@ -61,11 +61,33 @@ app.use((req, res, next) => {
   // this serves both the API and the client.
   // It is the only port that is not firewalled.
   const port = parseInt(process.env.PORT || '5000', 10);
-  server.listen({
-    port,
-    host: "0.0.0.0",
-    reusePort: true,
-  }, () => {
+  // Try to listen with `reusePort` when supported. On some platforms (e.g. Windows)
+  // `reusePort` / SO_REUSEPORT is not supported and will throw ENOTSUP. In that
+  // case retry without `reusePort` and bind to localhost.
+  // Helper to listen and reject if an 'error' event is emitted.
+  const listenPromise = (opts: any) =>
+    new Promise<void>((resolve, reject) => {
+      const onError = (err: any) => {
+        server.removeListener("listening", onListening as any);
+        reject(err);
+      };
+
+      const onListening = () => {
+        server.removeListener("error", onError as any);
+        resolve();
+      };
+
+      server.once("error", onError);
+      server.once("listening", onListening as any);
+      server.listen(opts);
+    });
+
+  try {
+    await listenPromise({ port, host: "0.0.0.0", reusePort: true });
     log(`serving on port ${port}`);
-  });
+  } catch (err: any) {
+    log(`listen with reusePort failed: ${err?.code || err?.message || err}. Retrying without reusePort on localhost.`);
+    await listenPromise({ port, host: "127.0.0.1" });
+    log(`serving on port ${port}`);
+  }
 })();
